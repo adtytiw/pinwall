@@ -1,0 +1,122 @@
+# PinWall configuration (TOML, parsed via Python 3.11+ stdlib tomllib)
+
+[paths]
+db = "data/pinwall.db"
+output_dir = "wallpapers"
+manifest = "wallpapers/manifest.json"
+
+[pipeline]
+# Maximum Hamming distance (out of 64 bits) to treat two images as perceptual dupes
+dhash_threshold = 6
+# Enforce SFW via Vision Safe Search (and Wallhaven purity=100 unless overridden)
+sfw_only = true
+# Reject Vision Safe Search ratings at or above this level:
+# POSSIBLE | LIKELY | VERY_LIKELY
+safe_search_block_at = "LIKELY"
+# Soft monthly cap per Vision feature (free tier is 1000/month each)
+vision_monthly_limit = 950
+vision_batch_size = 16
+vision_max_results = 20
+# Hard caps matching Vision & download hygiene
+max_download_bytes = 20971520   # 20 MB
+max_vision_request_bytes = 10485760  # 10 MB
+request_timeout_sec = 20
+max_candidates_per_pin = 10
+
+[wallhaven]
+base_url = "https://wallhaven.cc/api/v1"
+# 3-bit flags: general, anime, people -> 110 excludes people
+categories = "110"
+# 3-bit flags: sfw, sketchy, nsfw -> 100 is SFW only (nsfw requires WALLHAVEN_API_KEY)
+purity = "100"
+sorting = "toplist"
+order = "desc"
+top_range = "1M"
+min_interval_sec = 1.4
+
+[filters]
+# Domains dropped from Vision candidates (exact host, subdomains, or trailing wildcard)
+denylist = [
+    "pinterest.*",
+    "pinimg.*",
+    "threads.net",
+    "instagram.*",
+    "cdninstagram.com",
+    "fbcdn.net",
+    "facebook.com",
+    "shutterstock.com",
+    "gettyimages.*",
+    "istockphoto.com",
+    "alamy.com",
+    "dreamstime.com",
+    "123rf.com",
+    "depositphotos.com",
+    "stock.adobe.com",
+    "vecteezy.com",
+    "freepik.com",
+    "canva.com",
+    "bigstockphoto.com",
+    "plus.unsplash.com",
+]
+
+# Preferred domains ordered from highest to lowest priority
+preferred_domains = [
+    "wallhaven.cc",
+    "w.wallhaven.cc",
+    "whvn.cc",
+    "images.unsplash.com",
+    "unsplash.com",
+    "images.pexels.com",
+    "pexels.com",
+]
+
+# ---------------------------------------------------------------------------
+# Device profiles
+# ---------------------------------------------------------------------------
+# Aspect-ratio gate uses relative difference:
+#   abs((img_w / img_h) - (width / height)) / (width / height) <= max_ratio_diff
+# No silent stretching or upscaling is ever performed.
+
+[devices.ideapad-16x10]
+description = "Lenovo IdeaPad Slim 5 (16:10 laptop: 1920x1200 / 2560x1600)"
+width = 2560
+height = 1600
+min_width = 1920
+min_height = 1200
+min_pixels = 2304000
+max_ratio_diff = 0.12
+wallhaven_atleast = "1920x1200"
+wallhaven_ratios = "16x10,16x9"
+
+[devices.pixel-8]
+description = "Google Pixel 8 (20:9, 1080x2400)"
+width = 1080
+height = 2400
+min_width = 1080
+min_height = 2400
+min_pixels = 2592000
+max_ratio_diff = 0.12
+wallhaven_atleast = "1080x2400"
+wallhaven_ratios = "9x20,9x19"
+
+[devices.vivo-x300]
+description = "Vivo X300 (~19.5:9, 1216x2640)"
+width = 1216
+height = 2640
+min_width = 1080
+min_height = 2340
+min_pixels = 2527200
+max_ratio_diff = 0.12
+wallhaven_atleast = "1080x2340"
+wallhaven_ratios = "9x19,9x20"
+
+[devices.galaxy-note-10]
+description = "Samsung Galaxy Note 10 (19:9, 1080x2280)"
+width = 1080
+height = 2280
+min_width = 1080
+min_height = 2280
+min_pixels = 2462400
+max_ratio_diff = 0.12
+wallhaven_atleast = "1080x2280"
+wallhaven_ratios = "9x19,9x20"

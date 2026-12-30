@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Apply a wallpaper from wallpapers/<device>/ via swww, hyprpaper, or KDE Plasma.
+# Usage: pinwall-wallpaper [device_profile] [random|next]
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+DEVICE="${1:-${PINWALL_DESKTOP_DEVICE:-ideapad-16x10}}"
+MODE="${2:-${PINWALL_WALLPAPER_MODE:-random}}"
+WALL_DIR="${PINWALL_WALLPAPERS_DIR:-${ROOT_DIR}/wallpapers/${DEVICE}}"
+STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/pinwall"
+STATE_FILE="${STATE_DIR}/last_${DEVICE}"
+
+if [[ ! -d "$WALL_DIR" ]]; then
+  echo "pinwall-wallpaper: directory not found: ${WALL_DIR}" >&2
+  exit 0
+fi
+
+mapfile -d '' FILES < <(
+  find "$WALL_DIR" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 | sort -z
+)
+
+COUNT="${#FILES[@]}"
+if (( COUNT == 0 )); then
+  echo "pinwall-wallpaper: no wallpapers in ${WALL_DIR}" >&2
+  exit 0
+fi
+
+LAST=""
+[[ -f "$STATE_FILE" ]] && LAST="$(<"$STATE_FILE")"
+
+CHOSEN=""
+if [[ "$MODE" == "next" && -n "$LAST" ]]; then
+  for i in "${!FILES[@]}"; do
+    if [[ "${FILES[$i]}" == "$LAST" ]]; then
+      CHOSEN="${FILES[$(( (i + 1) % COUNT ))]}"
+      break
+    fi
+  done
+fi
+
+if [[ -z "$CHOSEN" ]]; then
+  if (( COUNT == 1 )); then
+    CHOSEN="${FILES[0]}"
+  else
+    # Pick randomly without immediately repeating the previous wallpaper
+    for _ in 1 2 3 4 5; do
+      cand="${FILES[$(( RANDOM % COUNT ))]}"
+      if [[ "$cand" != "$LAST" ]]; then
+        CHOSEN="$cand"
+        break
+      fi
+    done
+    [[ -z "$CHOSEN" ]] && CHOSEN="${FILES[0]}"
+  fi
+fi
+
+mkdir -p "$STATE_DIR"
+printf '%s' "$CHOSEN" > "$STATE_FILE"
+
+if command -v swww >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+  if ! swww query >/dev/null 2>&1; then
+    echo "pinwall-wallpaper: swww-daemon is not running; skipping swww" >&2
+  else
+    swww img "$CHOSEN" --transition-type fade --transition-duration 1.2
+    exit 0
+  fi
+fi
+
+if command -v hyprctl >/dev/null 2>&1 && pgrep -x hyprpaper >/dev/null 2>&1; then
+  hyprctl hyprpaper preload "$CHOSEN" >/dev/null
+  hyprctl hyprpaper wallpaper ",${CHOSEN}" >/dev/null
+  exit 0
+fi
+
+if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]]; then
+  plasma-apply-wallpaperimage "$CHOSEN" >/dev/null
+  exit 0
+fi
+
+echo "pinwall-wallpaper: selected ${CHOSEN} (no active swww/hyprpaper/KDE session detected)" >&2

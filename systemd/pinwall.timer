@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily PinWall wallpaper sync timer
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+Unit=pinwall.service
+
+[Install]
+WantedBy=timers.target

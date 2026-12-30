@@ -1,0 +1,6 @@
+.env
+data/
+wallpapers/
+__pycache__/
+.pytest_cache/
+*.pyc

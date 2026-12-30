@@ -1,0 +1,17 @@
+[Unit]
+Description=PinWall wallpaper sync (Pinterest -> Vision -> Wallhaven)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Adjust path if you cloned PinWall somewhere other than ~/pinwall
+WorkingDirectory=%h/pinwall
+ExecStart=%h/pinwall/bin/pinwall-sync
+# Optional: set PINWALL_APPLY_WALLPAPER=0 if running headless or via separate timer
+Environment=PYTHONUNBUFFERED=1
+# Hardening (lightweight, compatible with kwallet + ~/pinwall writes)
+NoNewPrivileges=true
+PrivateTmp=true
+Nice=10
+IOSchedulingClass=idle

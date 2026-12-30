@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# PinWall Arch Linux sync wrapper.
+# Reads API secrets from kwallet (KDE Plasma) first, falling back to .env,
+# runs pinwall.py, and applies a fresh wallpaper for the desktop profile.
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+CONFIG_PATH="${PINWALL_CONFIG:-${ROOT_DIR}/config.toml}"
+ENV_FILE="${PINWALL_ENV_FILE:-${ROOT_DIR}/.env}"
+WALLET="${PINWALL_KWALLET_WALLET:-kdewallet}"
+FOLDER="${PINWALL_KWALLET_FOLDER:-pinwall}"
+DESKTOP_DEVICE="${PINWALL_DESKTOP_DEVICE:-ideapad-16x10}"
+PYTHON_BIN="${PINWALL_PYTHON:-python3}"
+
+load_env_file() {
+  local file="$1"
+  [[ -f "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+    local key="${line%%=*}"
+    local val="${line#*=}"
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    # Trim matching outer quotes
+    if [[ ${#val} -ge 2 && ( ( "$val" == \"*\" ) || ( "$val" == \'*\' ) ) ]]; then
+      val="${val:1:${#val}-2}"
+    fi
+    if [[ -z "${!key:-}" ]]; then
+      export "${key}=${val}"
+    fi
+  done < "$file"
+}
+
+kwallet_get() {
+  local entry="$1"
+  local bin=""
+  if command -v kwallet-query >/dev/null 2>&1; then
+    bin="kwallet-query"
+  else
+    return 1
+  fi
+  local out
+  out="$("$bin" --folder "$FOLDER" --read-password "$entry" "$WALLET" 2>/dev/null || true)"
+  [[ -n "$out" && "$out" != "Failed to read entry"* ]] || return 1
+  printf '%s' "$out"
+}
+
+load_secrets_from_kwallet() {
+  local var val
+  for var in \
+    PINTEREST_ACCESS_TOKEN \
+    PINTEREST_BOARD_ID \
+    PINTEREST_SECTION_ID \
+    GOOGLE_VISION_API_KEY \
+    WALLHAVEN_API_KEY
+  do
+    if [[ -z "${!var:-}" ]]; then
+      if val="$(kwallet_get "$var")"; then
+        export "${var}=${val}"
+      fi
+    fi
+  done
+}
+
+# 1) Prefer kwallet, 2) fall back to .env
+load_secrets_from_kwallet
+load_env_file "$ENV_FILE"
+
+# Pass extra CLI args through if invoked manually (defaults to "run")
+if [[ $# -eq 0 ]]; then
+  "$PYTHON_BIN" "${ROOT_DIR}/pinwall.py" --config "$CONFIG_PATH" run
+else
+  "$PYTHON_BIN" "${ROOT_DIR}/pinwall.py" --config "$CONFIG_PATH" "$@"
+fi
+
+# Apply a wallpaper if explicitly enabled or on default sync
+if [[ "${PINWALL_APPLY_WALLPAPER:-1}" == "1" && ( $# -eq 0 || "${1:-}" == "run" ) ]]; then
+  "${SCRIPT_DIR}/pinwall-wallpaper" "$DESKTOP_DEVICE" || true
+fi

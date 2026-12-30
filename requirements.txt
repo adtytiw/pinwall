@@ -1,0 +1,3 @@
+# Single external dependency (image dimensions + dHash perceptual hashing).
+# HTTP, SQLite, TOML, JSON, hashing, and CLI use Python 3.12 stdlib.
+Pillow>=10.0.0
