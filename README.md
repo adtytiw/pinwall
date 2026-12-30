@@ -1,33 +1,33 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="PinWall" width="100%">
+<img src="assets/hero.svg" alt="PinWall: pin it once, wake up to it everywhere" width="100%">
 
-<br>
+**Built with Claude.** Your Pinterest board, turned into properly sized wallpapers for every screen you own.
 
-[![tests](https://github.com/adtytiw/pinwall/actions/workflows/tests.yml/badge.svg)](https://github.com/adtytiw/pinwall/actions/workflows/tests.yml)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Arch Linux](https://img.shields.io/badge/Arch-Linux-1793D1?logo=archlinux&logoColor=white)
-![Android](https://img.shields.io/badge/Android-via%20Syncthing-3DDC84?logo=android&logoColor=white)
-![One dependency](https://img.shields.io/badge/dependencies-just%20Pillow-ff7a8a)
+[![tests](https://img.shields.io/github/actions/workflow/status/adtytiw/pinwall/tests.yml?style=for-the-badge&label=tests&labelColor=0F0D17&color=2EC4B6)](https://github.com/adtytiw/pinwall/actions/workflows/tests.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-FF6B7A?style=for-the-badge&logo=python&logoColor=white&labelColor=0F0D17)
+![Linux](https://img.shields.io/badge/made%20for-Linux-FFB38A?style=for-the-badge&logo=linux&logoColor=white&labelColor=0F0D17)
+![Built with Claude](https://img.shields.io/badge/built%20with-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white&labelColor=0F0D17)
 
-[Quick start](#quick-start) · [Everyday use](#everyday-use) · [How it works](#how-it-works) · [Status](#status)
+[**Quick start**](#quick-start) &nbsp;·&nbsp; [**How it works**](#how-it-works) &nbsp;·&nbsp; [**Everyday use**](#everyday-use) &nbsp;·&nbsp; [**Status**](#status)
 
 </div>
 
----
+<img src="assets/divider.svg" alt="" width="100%">
 
-I kept saving wallpapers to a Pinterest board and never using them. The pins are usually small, cropped or reposted, and then they need sorting for a laptop and a few phones. PinWall does that chore: it reads the board, looks for a better copy of each image, throws out the ones that won't fit, and drops the rest into a folder per device.
+## Why
 
-It's a small command-line tool for one person: Python, SQLite and a systemd timer. No server, no app.
+You save wallpapers to a board and never use them. The pins are small, cropped or reposted, and your laptop and phone want different shapes anyway. PinWall does the chore for you.
 
-## What it does
+| | |
+| --- | --- |
+| 🔍 **Hunts for originals** | Google Cloud Vision finds better copies; Wallhaven, Unsplash and Pexels come first |
+| 📐 **Never stretches** | An image fits your screen's size and shape, or it's skipped |
+| 🧹 **No repeats, no junk** | Re-encoded duplicates, stock sites and NSFW results are filtered out |
+| 🖥️ **Every screen** | One folder per device: laptop, phone, tablet, second monitor |
+| 🌅 **Hands off** | A daily timer, with a cap that keeps Vision inside its free tier |
 
-- **Finds better originals** with Google Cloud Vision, preferring Wallhaven, then Unsplash and Pexels
-- **Never stretches or upscales.** An image fits a screen's size and aspect ratio or it's skipped
-- **Skips duplicates**, including re-encoded copies (perceptual hash)
-- **Stays in the free tier** with a monthly cap on Vision calls
-- **Filters** NSFW results, stock-photo sites and watermark farms
-- **Sets the wallpaper** on awww/swww, hyprpaper, KDE Plasma or the impasto shell
+It's a small command-line tool: Python, SQLite, a systemd timer and one dependency. No server, no app.
 
 ## Quick start
 
@@ -53,25 +53,19 @@ Add a device? [y/N]: y
 
 No accounts or keys are needed to try it. Wallhaven fetching works on its own.
 
+<img src="assets/divider.svg" alt="" width="100%">
+
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Pinterest board<br>or URL list] --> B{Already a<br>Wallhaven link?}
-    B -- no --> C[Cloud Vision<br>web detection + safe search]
-    B -- yes --> D[Wallhaven API]
-    C --> D
-    C --> E[Other sources]
-    D --> F[Size, ratio and<br>duplicate checks]
-    E --> F
-    F --> G[wallpapers/device/<br>+ manifest.json]
-    G --> H[Laptop]
-    G --> I[Phones]
-```
+<img src="assets/how.svg" alt="Pin it, PinWall hunts for a bigger copy, sifts it, and you wake up to it" width="100%">
 
-If the network drops or an API is having a bad day, the pin stays queued and is tried again next run.
+Already a Wallhaven link? It skips Vision and costs no quota. If the network drops or an API is having a bad day, the pin stays queued for the next run.
+
+It sets wallpapers through awww/swww, hyprpaper, KDE Plasma or the impasto shell.
 
 ## Everyday use
+
+<img src="assets/terminal.svg" alt="pinwall device list and pinwall doctor output" width="100%">
 
 ```bash
 pinwall next                      # new wallpaper on this computer
@@ -127,6 +121,8 @@ Logs are in `journalctl --user -u pinwall.service`.
 
 Share each folder under `wallpapers/` with [Syncthing](https://syncthing.net/) (*Send Only* on the PC, *Receive Only* on the phone), then point your wallpaper app at it.
 
+<img src="assets/divider.svg" alt="" width="100%">
+
 ## Status
 
 | Part | State |
@@ -138,8 +134,11 @@ Share each folder under `wallpapers/` with [Syncthing](https://syncthing.net/) (
 
 Run the tests with `pip install pytest && pytest -q`.
 
----
-
 <div align="center">
-<sub>Images you download belong to their creators. Keep them for your own screens.</sub>
+
+<img src="assets/logo.svg" alt="PinWall logo" width="56">
+
+**PinWall** · Pin it once. Wake up to it everywhere.
+
+<sub>Built with Claude. Images you download belong to their creators, so keep them for your own screens.</sub>
 </div>

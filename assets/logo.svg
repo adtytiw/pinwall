@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="PinWall logo"><g transform="translate(0 0) scale(1.0)">
+<rect width="128" height="128" rx="30" fill="#1A1626"/>
+<g transform="rotate(-7 64 70)"><rect x="24" y="32" width="80" height="76" rx="10" fill="#FFF4E8"/>
+<rect x="31" y="39" width="66" height="56" rx="5" fill="#4A3B73"/><circle cx="78" cy="58" r="10" fill="#FFB38A"/>
+<path d="M31 84 L52 62 L68 80 L79 71 L97 87 V90 Q97 95 92 95 H36 Q31 95 31 90Z" fill="#0F0D17"/></g>
+<circle cx="66" cy="30" r="17" fill="#FF6B7A"/><circle cx="60" cy="25" r="5" fill="#FFD3D8"/></g></svg>
