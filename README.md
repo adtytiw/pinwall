@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/hero.svg" alt="PinWall: pin it once, wake up to it everywhere" width="100%">
+<img src="https://raw.githubusercontent.com/adtytiw/pinwall/main/assets/hero.jpg" alt="PinWall: pin it once, wake up to it everywhere" width="100%">
 
 **Built with Claude.** Your Pinterest board, turned into properly sized wallpapers for every screen you own.
 
@@ -12,8 +12,6 @@
 [**Quick start**](#quick-start) &nbsp;·&nbsp; [**How it works**](#how-it-works) &nbsp;·&nbsp; [**Everyday use**](#everyday-use) &nbsp;·&nbsp; [**Status**](#status)
 
 </div>
-
-<img src="assets/divider.svg" alt="" width="100%">
 
 ## Why
 
@@ -53,19 +51,15 @@ Add a device? [y/N]: y
 
 No accounts or keys are needed to try it. Wallhaven fetching works on its own.
 
-<img src="assets/divider.svg" alt="" width="100%">
-
 ## How it works
 
-<img src="assets/how.svg" alt="Pin it, PinWall hunts for a bigger copy, sifts it, and you wake up to it" width="100%">
+<img src="https://raw.githubusercontent.com/adtytiw/pinwall/main/assets/how.jpg" alt="Pin it, PinWall hunts for a bigger copy, sifts it, and you wake up to it" width="100%">
 
 Already a Wallhaven link? It skips Vision and costs no quota. If the network drops or an API is having a bad day, the pin stays queued for the next run.
 
 It sets wallpapers through awww/swww, hyprpaper, KDE Plasma or the impasto shell.
 
 ## Everyday use
-
-<img src="assets/terminal.svg" alt="pinwall device list and pinwall doctor output" width="100%">
 
 ```bash
 pinwall next                      # new wallpaper on this computer
@@ -76,7 +70,8 @@ pinwall doctor                    # what's set up and what's missing
 
 (Skipped installing the command? Use `python3 pinwall.py` instead.)
 
-### Devices
+<details>
+<summary><b>Add, remove and tune devices</b></summary>
 
 ```bash
 pinwall device add phone --size 1080x2400   # or just `device add` to be asked
@@ -87,7 +82,10 @@ pinwall device remove phone --delete-files
 
 A new device immediately gets any wallpapers you've already downloaded that fit it. To tune a profile (minimum size, ratio tolerance), edit `config.toml`, where the filters and Vision cap also live.
 
-### Keys
+</details>
+
+<details>
+<summary><b>API keys and manual import</b></summary>
 
 ```bash
 pinwall keys set PINTEREST_ACCESS_TOKEN     # typed hidden, saved to .env (mode 600)
@@ -106,7 +104,10 @@ On KDE you can use KWallet instead: a folder named `pinwall` in `kdewallet`, sam
 
 No Pinterest API access yet? `pinwall import --url LINK --resolve`, or `--file` with a list ([example](examples/pins_import.json)). Wallhaven links work straight away; other links wait until you add a Vision key.
 
-### Daily sync
+</details>
+
+<details>
+<summary><b>Daily sync</b></summary>
 
 ```bash
 pinwall schedule on              # fetch every day
@@ -117,11 +118,14 @@ pinwall schedule off
 
 Logs are in `journalctl --user -u pinwall.service`.
 
-### Phones
+</details>
+
+<details>
+<summary><b>Get them onto your phone</b></summary>
 
 Share each folder under `wallpapers/` with [Syncthing](https://syncthing.net/) (*Send Only* on the PC, *Receive Only* on the phone), then point your wallpaper app at it.
 
-<img src="assets/divider.svg" alt="" width="100%">
+</details>
 
 ## Status
 
@@ -136,9 +140,9 @@ Run the tests with `pip install pytest && pytest -q`.
 
 <div align="center">
 
-<img src="assets/logo.svg" alt="PinWall logo" width="56">
+<img src="https://raw.githubusercontent.com/adtytiw/pinwall/main/assets/logo.png" alt="PinWall logo" width="56">
 
 **PinWall** · Pin it once. Wake up to it everywhere.
 
-<sub>Built with Claude. Images you download belong to their creators, so keep them for your own screens.</sub>
+<sub>Built with Claude. Images you download belong to their creators, so keep them for your own screens. <a href="assets/CREDITS.md">Photo credits</a>.</sub>
 </div>
