@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Apply a wallpaper from wallpapers/<device>/ via swww, hyprpaper, or KDE Plasma.
+# Apply a wallpaper from wallpapers/<device>/ via impasto, awww/swww, hyprpaper, or KDE Plasma.
 # Usage: pinwall-wallpaper [device_profile] [random|next]
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
-DEVICE="${1:-${PINWALL_DESKTOP_DEVICE:-ideapad-16x10}}"
+DEVICE="${1:?usage: pinwall-wallpaper DEVICE [random|next]}"
 MODE="${2:-${PINWALL_WALLPAPER_MODE:-random}}"
 WALL_DIR="${PINWALL_WALLPAPERS_DIR:-${ROOT_DIR}/wallpapers/${DEVICE}}"
 STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/pinwall"
@@ -59,14 +59,21 @@ fi
 mkdir -p "$STATE_DIR"
 printf '%s' "$CHOSEN" > "$STATE_FILE"
 
-if command -v swww >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
-  if ! swww query >/dev/null 2>&1; then
-    echo "pinwall-wallpaper: swww-daemon is not running; skipping swww" >&2
-  else
-    swww img "$CHOSEN" --transition-type fade --transition-duration 1.2
+# impasto (Quickshell) paints with awww; go through its script so the palette
+# and the shell's saved wallpaper follow.
+IMPASTO="${XDG_CONFIG_HOME:-${HOME}/.config}/quickshell/scripts/theme_manager.py"
+if [[ -f "$IMPASTO" ]] && command -v awww >/dev/null 2>&1 && awww query >/dev/null 2>&1; then
+  python3 "$IMPASTO" set-wallpaper "$CHOSEN" fade
+  exit 0
+fi
+
+# awww is the renamed swww; take whichever has a running daemon.
+for setter in awww swww; do
+  if command -v "$setter" >/dev/null 2>&1 && "$setter" query >/dev/null 2>&1; then
+    "$setter" img "$CHOSEN" --transition-type fade --transition-duration 1.2
     exit 0
   fi
-fi
+done
 
 if command -v hyprctl >/dev/null 2>&1 && pgrep -x hyprpaper >/dev/null 2>&1; then
   hyprctl hyprpaper preload "$CHOSEN" >/dev/null
@@ -79,4 +86,4 @@ if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [[ "${XDG_CURRENT_D
   exit 0
 fi
 
-echo "pinwall-wallpaper: selected ${CHOSEN} (no active swww/hyprpaper/KDE session detected)" >&2
+echo "pinwall-wallpaper: selected ${CHOSEN} (no active awww/swww/hyprpaper/KDE session detected)" >&2

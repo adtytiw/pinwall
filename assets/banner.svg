@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="PinWall: pin it, wake up to it">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14121f"/><stop offset="1" stop-color="#2a1b33"/></linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3f72"/><stop offset="1" stop-color="#f29e7a"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f6f78"/><stop offset="1" stop-color="#0d2b3a"/></linearGradient>
+    <clipPath id="laptop"><rect x="700" y="70" width="336" height="210" rx="10"/></clipPath>
+    <clipPath id="phone"><rect x="1066" y="56" width="112" height="248" rx="18"/></clipPath>
+  </defs>
+  <rect width="1280" height="360" rx="20" fill="url(#bg)"/>
+  <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+    <text x="80" y="178" font-size="104" font-weight="800" fill="#f6f1ff" letter-spacing="-3">Pin<tspan fill="#ff7a8a">Wall</tspan></text>
+    <text x="84" y="226" font-size="28" fill="#c9bfe0">Pin it once. Wake up to it everywhere.</text>
+    <text x="84" y="274" font-size="18" fill="#8f84ad" font-family="'JetBrains Mono', Menlo, Consolas, monospace">pinterest → vision → wallhaven → your screens</text>
+  </g>
+  <g clip-path="url(#laptop)">
+    <rect x="700" y="70" width="336" height="210" fill="url(#dusk)"/>
+    <circle cx="930" cy="170" r="34" fill="#ffe0b0"/>
+    <path d="M700 240 L790 160 L850 215 L920 185 L1036 255 V280 H700Z" fill="#3b2a55"/>
+    <path d="M700 265 L800 222 L900 262 L970 236 L1036 262 V280 H700Z" fill="#1d1630"/>
+  </g>
+  <rect x="700" y="70" width="336" height="210" rx="10" fill="none" stroke="#5b5175" stroke-width="6"/>
+  <path d="M668 286 H1068 L1056 300 H680Z" fill="#5b5175"/>
+  <g clip-path="url(#phone)">
+    <rect x="1066" y="56" width="112" height="248" fill="url(#sea)"/>
+    <circle cx="1140" cy="108" r="17" fill="#e8f6ef"/>
+    <path d="M1066 210 Q1094 190 1122 210 T1178 210 V304 H1066Z" fill="#14495a"/>
+    <path d="M1066 246 Q1094 228 1122 246 T1178 246 V304 H1066Z" fill="#081c28"/>
+  </g>
+  <rect x="1066" y="56" width="112" height="248" rx="18" fill="none" stroke="#5b5175" stroke-width="6"/>
+  <rect x="1102" y="66" width="40" height="8" rx="4" fill="#14121f"/>
+  <g transform="translate(700 70) rotate(-18)"><circle r="17" fill="#ff7a8a"/><circle cx="-5" cy="-5" r="5" fill="#ffd0d6"/></g>
+</svg>

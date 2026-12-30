@@ -15,6 +15,7 @@ import argparse
 import dataclasses
 import datetime as dt
 import hashlib
+import http.client
 import io
 import ipaddress
 import json
@@ -37,6 +38,8 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+import manage
 
 USER_AGENT = "PinWall/1.0 (+minimal-wallpaper-pipeline)"
 SUPPORTED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
@@ -143,6 +146,11 @@ class RateLimitError(HttpError):
     pass
 
 
+def is_transient(exc: Exception) -> bool:
+    """Network trouble, rate limits and server errors: worth retrying next run."""
+    return isinstance(exc, HttpError) and (exc.status is None or exc.status == 429 or exc.status >= 500)
+
+
 class BudgetExceededError(PinWallError):
     pass
 
@@ -225,7 +233,7 @@ def _resolve_path(base_dir: Path, raw: str) -> Path:
     return p if p.is_absolute() else (base_dir / p).resolve()
 
 
-def load_config(config_path: Path) -> Config:
+def load_config(config_path: Path, *, require_devices: bool = True) -> Config:
     raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
     base_dir = config_path.resolve().parent
     paths = raw.get("paths", {})
@@ -251,8 +259,8 @@ def load_config(config_path: Path) -> Config:
             wallhaven_atleast=str(spec.get("wallhaven_atleast", f"{min_w}x{min_h}")),
             wallhaven_ratios=str(spec.get("wallhaven_ratios", "")),
         )
-    if not devices:
-        raise PinWallError("No [devices.*] profiles configured in config.toml")
+    if not devices and require_devices:
+        raise PinWallError("No devices yet. Run `pinwall init` or `pinwall device add`.")
 
     block_level = str(pipe.get("safe_search_block_at", "LIKELY")).upper()
     if block_level not in LIKELIHOOD_RANK:
@@ -327,7 +335,7 @@ def validate_public_url(url: str, *, allow_private: bool = False) -> str:
     try:
         infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
     except socket.gaierror as exc:
-        raise RejectedError(f"DNS resolution failed for {host}: {exc}") from exc
+        raise HttpError(f"DNS resolution failed for {host}: {exc}") from exc
     for info in infos:
         addr = info[4][0]
         try:
@@ -472,7 +480,7 @@ def http_request_json(
                     continue
                 raise last_err from exc
             raise HttpError(short_msg, status=status) from exc
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        except (OSError, http.client.HTTPException, ValueError) as exc:
             last_err = HttpError(f"Request error for {extract_host(url)}: {exc}")
             if attempt < max_retries:
                 sleep_fn((1.5 ** attempt) + random.uniform(0.1, 0.4))
@@ -515,7 +523,7 @@ def http_download_bytes(
             return buf.getvalue(), content_type
     except urllib.error.HTTPError as exc:
         raise HttpError(f"Download HTTP {exc.code} for {extract_host(url)}", status=exc.code) from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
+    except (OSError, http.client.HTTPException) as exc:
         raise HttpError(f"Download error for {extract_host(url)}: {exc}") from exc
 
 
@@ -1021,7 +1029,7 @@ class WallhavenClient:
         if not re.fullmatch(r"[a-z0-9]{6}", wallpaper_id, re.IGNORECASE):
             return None
         self._throttle()
-        url = f"{self.base_url}/wallpapers/{wallpaper_id.lower()}"
+        url = f"{self.base_url}/w/{wallpaper_id.lower()}"
         try:
             payload = http_request_json(
                 url,
@@ -1127,6 +1135,9 @@ def store_candidate_image(
     sha256 = hashlib.sha256(data).hexdigest()
     dup_id = find_duplicate_image(conn, sha256, dhash, cfg.dhash_threshold)
     if dup_id is not None:
+        shared = [] if dry_run else link_existing(conn, cfg, dup_id, {p.name: p for p, _ in matches}, pin_id=pin_id)
+        if shared:
+            return shared
         log_event(
             logger,
             logging.INFO,
@@ -1204,6 +1215,42 @@ def store_candidate_image(
         domain=domain,
     )
     return saved_devices
+
+
+def link_existing(
+    conn: sqlite3.Connection,
+    cfg: Config,
+    image_id: str,
+    devices: dict[str, DeviceProfile],
+    *,
+    pin_id: str | None = None,
+) -> list[str]:
+    """Give an already-downloaded image to any matching device that lacks it."""
+    image = conn.execute("SELECT width, height FROM images WHERE image_id = ?", (image_id,)).fetchone()
+    rows = conn.execute("SELECT device, path FROM device_files WHERE image_id = ?", (image_id,)).fetchall()
+    have = {r["device"] for r in rows}
+    source = next((cfg.output_dir / r["path"] for r in rows if (cfg.output_dir / r["path"]).is_file()), None)
+    if image is None or source is None:
+        return []
+    added: list[str] = []
+    for profile, ratio_diff in match_devices(image["width"], image["height"], devices):
+        if profile.name in have:
+            continue
+        rel_path = f"{profile.name}/{image_id}{source.suffix}"
+        dest = cfg.output_dir / rel_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if not dest.exists():
+            try:
+                os.link(source, dest)
+            except OSError:
+                shutil.copy2(source, dest)
+        conn.execute(
+            "INSERT OR IGNORE INTO device_files (image_id, device, pin_id, path, ratio_diff) VALUES (?, ?, ?, ?, ?)",
+            (image_id, profile.name, pin_id, rel_path, round(ratio_diff, 4)),
+        )
+        added.append(profile.name)
+    conn.commit()
+    return added
 
 
 def _effective_wallhaven_purity(cfg: Config, wh_client: WallhavenClient) -> str:
@@ -1284,7 +1331,8 @@ def resolve_pending_pins(
             except PinWallError as exc:
                 stats["errors"] += 1
                 if not dry_run:
-                    set_pin_status(conn, str(row["pin_id"]), "error", str(exc))
+                    status = "pending" if is_transient(exc) else "error"
+                    set_pin_status(conn, str(row["pin_id"]), status, str(exc))
                     conn.commit()
                 log_event(logger, logging.WARNING, "wallhaven_resolve_error", pin_id=row["pin_id"], error=str(exc))
         else:
@@ -1360,6 +1408,7 @@ def resolve_pending_pins(
             )
 
             accepted = False
+            retry_later = False
             last_reason = "no_matching_candidate"
 
             # Prefer Wallhaven API v1 originals first
@@ -1391,6 +1440,7 @@ def resolve_pending_pins(
                     last_reason = str(exc)
                 except PinWallError as exc:
                     last_reason = str(exc)
+                    retry_later |= is_transient(exc)
                     log_event(logger, logging.WARNING, "candidate_error", pin_id=pin_id, url=wh_id, error=str(exc))
 
             # Fallback to ranked direct candidate URLs (Unsplash, Pexels, direct image links)
@@ -1415,6 +1465,7 @@ def resolve_pending_pins(
                         last_reason = str(exc)
                     except PinWallError as exc:
                         last_reason = str(exc)
+                        retry_later |= is_transient(exc)
                         log_event(logger, logging.WARNING, "candidate_error", pin_id=pin_id, url=cand_url, error=str(exc))
 
             if accepted:
@@ -1422,6 +1473,9 @@ def resolve_pending_pins(
                 if not dry_run:
                     set_pin_status(conn, pin_id, "resolved", None)
                     conn.commit()
+            elif retry_later:
+                stats["errors"] += 1
+                log_event(logger, logging.INFO, "pin_retry_later", pin_id=pin_id, reason=last_reason)
             else:
                 stats["rejected"] += 1
                 if not dry_run:
@@ -1507,6 +1561,8 @@ def cmd_run(args: argparse.Namespace, cfg: Config, conn: sqlite3.Connection, log
         )
     except BudgetExceededError as exc:
         log_event(logger, logging.ERROR, "vision_budget_exceeded", error=str(exc))
+        if not args.dry_run:
+            write_manifest(conn, cfg.manifest_path, cfg.output_dir)
         return 3
 
     manifest_count = 0
@@ -1598,7 +1654,7 @@ def cmd_wallhaven(args: argparse.Namespace, cfg: Config, conn: sqlite3.Connectio
             categories=cfg.wallhaven_categories,
             purity=purity,
             atleast=profile.wallhaven_atleast,
-            ratios=profile.wallhaven_ratios,
+            ratios=profile.wallhaven_ratios or ("portrait" if profile.height > profile.width else "landscape"),
             sorting=cfg.wallhaven_sorting,
             order=cfg.wallhaven_order,
             top_range=cfg.wallhaven_top_range,
@@ -1612,6 +1668,9 @@ def cmd_wallhaven(args: argparse.Namespace, cfg: Config, conn: sqlite3.Connectio
             if not wh_id or not img_url:
                 continue
             seen += 1
+            width, height = int(item.get("dimension_x") or 0), int(item.get("dimension_y") or 0)
+            if width and height and not match_devices(width, height, {profile.name: profile}):
+                continue
             if cfg.sfw_only and str(item.get("purity") or "sfw").lower() != "sfw":
                 continue
             try:
@@ -1711,13 +1770,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_wh = sub.add_parser("wallhaven", help="Fetch matching wallpapers directly from Wallhaven API v1")
     p_wh.add_argument("--device", required=True, help="Device profile name from config.toml")
     p_wh.add_argument("--query", default="", help="Optional Wallhaven search query")
-    p_wh.add_argument("--pages", type=int, default=1, help="Number of result pages to scan")
+    p_wh.add_argument("--pages", type=int, default=5, help="Number of result pages to scan")
     p_wh.add_argument("--max-new", type=int, default=5, help="Stop after accepting N new images")
     p_wh.add_argument("--dry-run", action="store_true")
 
     sub.add_parser("manifest", help="Rebuild wallpapers/manifest.json atomically from SQLite")
     sub.add_parser("status", help="Show SQLite counts and monthly Vision quota usage")
 
+    manage.add_commands(sub)
     return parser
 
 
@@ -1731,6 +1791,18 @@ def main(argv: list[str] | None = None) -> int:
     load_env_file(env_path)
 
     try:
+        if args.command in manage.COMMANDS:
+            return manage.dispatch(args, config_path, env_path)
+    except PinWallError as exc:
+        log_event(logger, logging.ERROR, "command_failed", error=str(exc))
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nCancelled.")
+        return 130
+
+    try:
+        if not config_path.is_file():
+            raise PinWallError(f"No config at {config_path}. Run `pinwall init` first.")
         cfg = load_config(config_path)
         schema_path = Path(__file__).resolve().parent / "schema.sql"
         conn = open_db(cfg.db_path, schema_path)

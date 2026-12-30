@@ -40,7 +40,7 @@ def _make_image_bytes(
 
 @pytest.fixture()
 def tmp_env(tmp_path: Path):
-    cfg_text = (ROOT / "config.toml").read_text(encoding="utf-8")
+    cfg_text = (ROOT / "tests" / "fixture_config.toml").read_text(encoding="utf-8")
     cfg_path = tmp_path / "config.toml"
     cfg_path.write_text(cfg_text, encoding="utf-8")
     cfg = pinwall.load_config(cfg_path)
@@ -323,7 +323,7 @@ def test_end_to_end_vision_wallhaven_dedupe_and_manifest(tmp_env):
             req.send_header("Content-Type", "application/json")
             req.end_headers()
             req.wfile.write(raw)
-        elif path == "/wh/wallpapers/ab12cd":
+        elif path == "/wh/w/ab12cd":
             raw = json.dumps(
                 {
                     "data": {
@@ -406,3 +406,19 @@ def test_end_to_end_vision_wallhaven_dedupe_and_manifest(tmp_env):
             pinwall.resolve_pending_pins(
                 conn, capped_cfg, logger, vision_client=vis, wh_client=wh, allow_private=True
             )
+
+
+def test_network_failure_leaves_pin_pending(tmp_env, monkeypatch):
+    cfg, conn, logger = tmp_env
+
+    def offline(*args, **kwargs):
+        raise pinwall.socket.gaierror("offline")
+
+    monkeypatch.setattr(pinwall.socket, "getaddrinfo", offline)
+    pinwall.upsert_pin(conn, pin_id="p", source="manual", pin_image_url="https://wallhaven.cc/w/ab12cd")
+    stats = pinwall.resolve_pending_pins(
+        conn, cfg, logger, vision_client=None,
+        wh_client=pinwall.WallhavenClient(min_interval_sec=0),
+    )
+    assert stats["errors"] == 1
+    assert conn.execute("SELECT status FROM pins").fetchone()[0] == "pending"

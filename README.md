@@ -1,89 +1,145 @@
-# PinWall
+<div align="center">
 
-Minimal, single-user wallpaper pipeline: **Pinterest v5** (or manual JSON/URL import) → **Google Cloud Vision** (Web Detection + Safe Search) → **Wallhaven API v1** → resolution/aspect-ratio/dHash gate → device folders + atomic `manifest.json` → **Arch Linux** (`swww`/`hyprpaper`/KDE) & **Android** (Syncthing).
+<img src="assets/banner.svg" alt="PinWall" width="100%">
 
-## Repo Tree
+<br>
+
+[![tests](https://github.com/adtytiw/pinwall/actions/workflows/tests.yml/badge.svg)](https://github.com/adtytiw/pinwall/actions/workflows/tests.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Arch Linux](https://img.shields.io/badge/Arch-Linux-1793D1?logo=archlinux&logoColor=white)
+![Android](https://img.shields.io/badge/Android-via%20Syncthing-3DDC84?logo=android&logoColor=white)
+![One dependency](https://img.shields.io/badge/dependencies-just%20Pillow-ff7a8a)
+
+[Quick start](#quick-start) · [Everyday use](#everyday-use) · [How it works](#how-it-works) · [Status](#status)
+
+</div>
+
+---
+
+I kept saving wallpapers to a Pinterest board and never using them. The pins are usually small, cropped or reposted, and then they need sorting for a laptop and a few phones. PinWall does that chore: it reads the board, looks for a better copy of each image, throws out the ones that won't fit, and drops the rest into a folder per device.
+
+It's a small command-line tool for one person: Python, SQLite and a systemd timer. No server, no app.
+
+## What it does
+
+- **Finds better originals** with Google Cloud Vision, preferring Wallhaven, then Unsplash and Pexels
+- **Never stretches or upscales.** An image fits a screen's size and aspect ratio or it's skipped
+- **Skips duplicates**, including re-encoded copies (perceptual hash)
+- **Stays in the free tier** with a monthly cap on Vision calls
+- **Filters** NSFW results, stock-photo sites and watermark farms
+- **Sets the wallpaper** on awww/swww, hyprpaper, KDE Plasma or the impasto shell
+
+## Quick start
+
+```bash
+sudo pacman -S python python-pillow        # or: pip install -r requirements.txt
+git clone https://github.com/adtytiw/pinwall
+cd pinwall
+python3 pinwall.py init
+```
+
+`init` walks you through it: it detects your monitor, asks about your phones and other screens, takes your API keys (all skippable), and offers to install the `pinwall` command, schedule a daily sync and fetch your first wallpapers.
 
 ```text
-pinwall/
-├── pinwall.py              # Single-file core pipeline & CLI (stdlib + Pillow only)
-├── config.toml             # Device profiles, denylist, preferred domains, Vision quota cap
-├── schema.sql              # Minimal SQLite schema (pins, images, device_files, vision_usage, state)
-├── .env.example            # Secret & board ID template
-├── requirements.txt        # Pillow>=10.0.0
-├── bin/
-│   ├── pinwall-sync        # Reads kwallet (fallback .env), runs pinwall.py, applies wallpaper
-│   └── pinwall-wallpaper   # swww -> hyprpaper -> plasma-apply-wallpaperimage hook
-├── systemd/
-│   ├── pinwall.service     # systemd --user oneshot unit
-│   └── pinwall.timer       # Daily timer (Persistent=true, RandomizedDelaySec=15m)
-├── examples/
-│   └── pins_import.json    # Sample fallback import payload
-└── tests/
-    └── test_pinwall.py     # Unit + end-to-end mocked-server tests
+1. This computer
+Found a 1920x1200 screen. Add it? [Y/n]:
+  Name [desktop]:
+  Smallest image you'd accept [1920x1200]:
+Added desktop (1920x1200)
+
+2. Other devices (phones, tablets, more monitors)
+Add a device? [y/N]: y
 ```
 
-## Setup Checklist
+No accounts or keys are needed to try it. Wallhaven fetching works on its own.
 
-### 1. Dependencies (Arch Linux)
+## How it works
+
+```mermaid
+flowchart LR
+    A[Pinterest board<br>or URL list] --> B{Already a<br>Wallhaven link?}
+    B -- no --> C[Cloud Vision<br>web detection + safe search]
+    B -- yes --> D[Wallhaven API]
+    C --> D
+    C --> E[Other sources]
+    D --> F[Size, ratio and<br>duplicate checks]
+    E --> F
+    F --> G[wallpapers/device/<br>+ manifest.json]
+    G --> H[Laptop]
+    G --> I[Phones]
+```
+
+If the network drops or an API is having a bad day, the pin stays queued and is tried again next run.
+
+## Everyday use
+
 ```bash
-sudo pacman -S python python-pillow
-# Optional: wallpaper setter & secret store
-sudo pacman -S swww kwallet-cli   # or hyprpaper; kwallet-query ships with kwallet/kf6
+pinwall next                      # new wallpaper on this computer
+pinwall wallhaven --device phone  # fetch more for one device
+pinwall status                    # pin counts and Vision usage
+pinwall doctor                    # what's set up and what's missing
 ```
 
-### 2. Secrets (`kwallet` preferred, `.env` fallback)
-- **Option A — `kwallet`:** Create folder `pinwall` in `kdewallet` with keys:
-  - `PINTEREST_ACCESS_TOKEN` (OAuth 2.0 scopes: `boards:read`, `pins:read`)
-  - `PINTEREST_BOARD_ID`
-  - `PINTEREST_SECTION_ID` (optional)
-  - `GOOGLE_VISION_API_KEY` (Cloud Vision API enabled)
-  - `WALLHAVEN_API_KEY` (optional; needed only for NSFW purity / collections / higher rate limits)
-- **Option B — `.env`:**
-  ```bash
-  cp .env.example .env && chmod 600 .env
-  $EDITOR .env
-  ```
+(Skipped installing the command? Use `python3 pinwall.py` instead.)
 
-### 3. Smoke Test (Manual & Direct Wallhaven)
+### Devices
+
 ```bash
-# Inspect DB/quota state
-python3 pinwall.py status
-
-# Manual fallback import (when Pinterest API access is pending/throttled)
-python3 pinwall.py import --file examples/pins_import.json --resolve --dry-run
-
-# Direct Wallhaven top-up for a specific device profile
-python3 pinwall.py wallhaven --device ideapad-16x10 --query "minimal landscape" --max-new 5
+pinwall device add phone --size 1080x2400   # or just `device add` to be asked
+pinwall device list
+pinwall device default desktop              # which one is this computer
+pinwall device remove phone --delete-files
 ```
 
-### 4. Daily Sync on Arch (`systemd --user`)
+A new device immediately gets any wallpapers you've already downloaded that fit it. To tune a profile (minimum size, ratio tolerance), edit `config.toml`, where the filters and Vision cap also live.
+
+### Keys
+
 ```bash
-mkdir -p ~/.config/systemd/user
-cp systemd/pinwall.service systemd/pinwall.timer ~/.config/systemd/user/
-# Edit WorkingDirectory/ExecStart if not cloned at ~/pinwall
-systemctl --user daemon-reload
-systemctl --user enable --now pinwall.timer
-
-# Manual run + inspect structured journal logs
-systemctl --user start pinwall.service
-journalctl --user -u pinwall.service -n 30 --no-pager
+pinwall keys set PINTEREST_ACCESS_TOKEN     # typed hidden, saved to .env (mode 600)
+pinwall keys list
 ```
 
-### 5. Wallpaper Hook (`swww` / `hyprpaper` / KDE)
-- In Hyprland (`hyprland.conf`), ensure `swww-daemon` is running: `exec-once = swww-daemon`
-- Run `~/pinwall/bin/pinwall-wallpaper ideapad-16x10 next` (or `random`) on demand or via keybind.
-- Falls back automatically to `hyprpaper` or `plasma-apply-wallpaperimage` when on KDE Plasma.
+| Key | For |
+| --- | --- |
+| `PINTEREST_ACCESS_TOKEN` | reading your board (`boards:read`, `pins:read`) |
+| `PINTEREST_BOARD_ID` | which board |
+| `PINTEREST_SECTION_ID` | optional, one section only |
+| `GOOGLE_VISION_API_KEY` | finding originals (enable Cloud Vision API) |
+| `WALLHAVEN_API_KEY` | optional |
 
-### 6. Android Sync (No Custom App Needed)
-Share each device folder via **Syncthing** (Send Only on Arch → Receive Only on Android):
-- `~/pinwall/wallpapers/pixel-8/` → Google Pixel 8 (`1080x2400`, 20:9)
-- `~/pinwall/wallpapers/vivo-x300/` → Vivo X300 (`1216x2640`, ~19.5:9)
-- `~/pinwall/wallpapers/galaxy-note-10/` → Samsung Galaxy Note 10 (`1080x2280`, 19:9)
+On KDE you can use KWallet instead: a folder named `pinwall` in `kdewallet`, same key names.
 
-*(Alternative: push `wallpapers/` with `rclone sync wallpapers/ r2:bucket/pinwall/` and pull on Android.)*
+No Pinterest API access yet? `pinwall import --url LINK --resolve`, or `--file` with a list ([example](examples/pins_import.json)). Wallhaven links work straight away; other links wait until you add a Vision key.
 
-### 7. Verify Tests Locally
+### Daily sync
+
 ```bash
-pytest -v
+pinwall schedule on              # fetch every day
+pinwall schedule on --rotate     # and change the wallpaper too
+pinwall schedule status
+pinwall schedule off
 ```
+
+Logs are in `journalctl --user -u pinwall.service`.
+
+### Phones
+
+Share each folder under `wallpapers/` with [Syncthing](https://syncthing.net/) (*Send Only* on the PC, *Receive Only* on the phone), then point your wallpaper app at it.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Setup wizard, devices, Wallhaven fetching and import | run against the real API |
+| Wallpaper switching | tried on Hyprland with impasto |
+| Pinterest and Cloud Vision | covered by mocked tests, **not yet run against the live services** |
+| hyprpaper, KDE, Syncthing to Android | written, not tested yet |
+
+Run the tests with `pip install pytest && pytest -q`.
+
+---
+
+<div align="center">
+<sub>Images you download belong to their creators. Keep them for your own screens.</sub>
+</div>

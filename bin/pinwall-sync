@@ -11,7 +11,6 @@ CONFIG_PATH="${PINWALL_CONFIG:-${ROOT_DIR}/config.toml}"
 ENV_FILE="${PINWALL_ENV_FILE:-${ROOT_DIR}/.env}"
 WALLET="${PINWALL_KWALLET_WALLET:-kdewallet}"
 FOLDER="${PINWALL_KWALLET_FOLDER:-pinwall}"
-DESKTOP_DEVICE="${PINWALL_DESKTOP_DEVICE:-ideapad-16x10}"
 PYTHON_BIN="${PINWALL_PYTHON:-python3}"
 
 load_env_file() {
@@ -43,7 +42,7 @@ kwallet_get() {
     return 1
   fi
   local out
-  out="$("$bin" --folder "$FOLDER" --read-password "$entry" "$WALLET" 2>/dev/null || true)"
+  out="$(timeout 30 "$bin" --folder "$FOLDER" --read-password "$entry" "$WALLET" 2>/dev/null || true)"
   [[ -n "$out" && "$out" != "Failed to read entry"* ]] || return 1
   printf '%s' "$out"
 }
@@ -78,5 +77,5 @@ fi
 
 # Apply a wallpaper if explicitly enabled or on default sync
 if [[ "${PINWALL_APPLY_WALLPAPER:-1}" == "1" && ( $# -eq 0 || "${1:-}" == "run" ) ]]; then
-  "${SCRIPT_DIR}/pinwall-wallpaper" "$DESKTOP_DEVICE" || true
+  "$PYTHON_BIN" "${ROOT_DIR}/pinwall.py" --config "$CONFIG_PATH" next --random || true
 fi

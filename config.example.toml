@@ -1,4 +1,5 @@
-# PinWall configuration (TOML, parsed via Python 3.11+ stdlib tomllib)
+# PinWall configuration. `pinwall init` copies this to config.toml (git-ignored).
+# Devices are added with `pinwall device add`, or by hand (see the end of this file).
 
 [paths]
 db = "data/pinwall.db"
@@ -31,7 +32,7 @@ categories = "110"
 purity = "100"
 sorting = "toplist"
 order = "desc"
-top_range = "1M"
+top_range = "1y"
 min_interval_sec = 1.4
 
 [filters]
@@ -71,52 +72,11 @@ preferred_domains = [
 ]
 
 # ---------------------------------------------------------------------------
-# Device profiles
+# Device profiles (managed by `pinwall device add|remove`)
 # ---------------------------------------------------------------------------
-# Aspect-ratio gate uses relative difference:
-#   abs((img_w / img_h) - (width / height)) / (width / height) <= max_ratio_diff
-# No silent stretching or upscaling is ever performed.
-
-[devices.ideapad-16x10]
-description = "Lenovo IdeaPad Slim 5 (16:10 laptop: 1920x1200 / 2560x1600)"
-width = 2560
-height = 1600
-min_width = 1920
-min_height = 1200
-min_pixels = 2304000
-max_ratio_diff = 0.12
-wallhaven_atleast = "1920x1200"
-wallhaven_ratios = "16x10,16x9"
-
-[devices.pixel-8]
-description = "Google Pixel 8 (20:9, 1080x2400)"
-width = 1080
-height = 2400
-min_width = 1080
-min_height = 2400
-min_pixels = 2592000
-max_ratio_diff = 0.12
-wallhaven_atleast = "1080x2400"
-wallhaven_ratios = "9x20,9x19"
-
-[devices.vivo-x300]
-description = "Vivo X300 (~19.5:9, 1216x2640)"
-width = 1216
-height = 2640
-min_width = 1080
-min_height = 2340
-min_pixels = 2527200
-max_ratio_diff = 0.12
-wallhaven_atleast = "1080x2340"
-wallhaven_ratios = "9x19,9x20"
-
-[devices.galaxy-note-10]
-description = "Samsung Galaxy Note 10 (19:9, 1080x2280)"
-width = 1080
-height = 2280
-min_width = 1080
-min_height = 2280
-min_pixels = 2462400
-max_ratio_diff = 0.12
-wallhaven_atleast = "1080x2280"
-wallhaven_ratios = "9x19,9x20"
+# An image is accepted when it is at least min_width x min_height and its aspect
+# ratio is within max_ratio_diff of the screen's. Nothing is stretched or upscaled.
+#
+# [devices.my-phone]
+# width = 1080
+# height = 2400
